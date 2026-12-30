@@ -120,6 +120,7 @@ keeps its heading, marked "Withdrawn".
 | PAA-15 | Dependencies are passed in, including time and identity | Should |
 | PAA-16 | Each boundary validates its own concern: input, permission, business rule, storage | Must |
 | PAA-17 | Errors have a kind; entry points translate them | Must |
+| PAA-23 | Configuration is read in one place and checked at startup | Must |
 | **Restraint** | | |
 | PAA-18 | A layer or abstraction exists only when it solves a present problem | Must |
 | PAA-19 | Reuse through composition before inheritance | Should |

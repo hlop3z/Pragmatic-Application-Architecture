@@ -41,6 +41,7 @@ Snippets are Python-like pseudocode for a small shop with three modules: `orders
 | fetches one record by ID, once | wherever it's needed inside the module |
 | must stay true whoever writes the data | a database constraint, as well as the code |
 | calls a payment, email or other external service | an adapter |
+| reads an environment variable, config file or secret | the configuration loaded at startup |
 | is technical, used by several modules, and has no business meaning | shared code |
 | is used by several modules and does have business meaning | the module that owns the concept |
 
@@ -69,6 +70,7 @@ Snippets are Python-like pseudocode for a small shop with three modules: `orders
 | [PAA-15](#paa-15-dependencies-are-passed-in) | Dependencies are passed in | Should |
 | [PAA-16](#paa-16-each-boundary-validates-its-own-concern) | Each boundary validates its own concern | Must |
 | [PAA-17](#paa-17-errors-have-a-kind-and-entry-points-translate-them) | Errors have a kind, and entry points translate them | Must |
+| [PAA-23](#paa-23-configuration-is-read-in-one-place-and-checked-at-startup) | Configuration is read in one place and checked at startup | Must |
 | **Restraint** | | |
 | [PAA-18](#paa-18-an-abstraction-solves-a-present-problem) | An abstraction solves a present problem | Must |
 | [PAA-19](#paa-19-reuse-through-composition-before-inheritance) | Reuse through composition before inheritance | Should |
@@ -117,10 +119,11 @@ change its records or import its internals.
 
 ```python
 # Avoid: orders knows how inventory stores stock
-db.table("stock").where(sku=sku).decrement(quantity)
+for line in lines:
+    db.table("stock").where(sku=line.sku).decrement(line.quantity)
 
 # Prefer
-inventory.reserve(sku, quantity)
+inventory.reserve(lines, db=db)
 ```
 
 - **Why:** the owner can change its internals, and its rules can't be bypassed.
@@ -274,13 +277,13 @@ CHECK (quantity >= 0)
 calls join that transaction, and entry points don't manage one.
 
 ```python
-def place_order(customer_id, lines, *, db, payments):
+def place_order(customer_id, lines, *, db, provider):
     with db.transaction():
         inventory.reserve(lines, db=db)
         order = create_pending_order(customer_id, lines, db=db)
 
     # Outside the transaction: this call can be slow, and can't be rolled back.
-    payment = payments.charge(order.total, idempotency_key=order.id)
+    payment = payments.charge(order.id, order.total, provider=provider)
 
     with db.transaction():
         if payment.approved:
@@ -304,7 +307,8 @@ def place_order(customer_id, lines, *, db, payments):
 **Must.** Describe what the app needs in its own words, and let an adapter translate.
 
 ```python
-class Payments(Protocol):
+# Defined by the payments module. An adapter implements it for one provider.
+class PaymentProvider(Protocol):
     def charge(self, amount: Money, idempotency_key: str) -> Payment: ...
 ```
 
@@ -369,6 +373,28 @@ except OutOfStock as error:
 - **Exception:** none.
 - **Check:** can a caller tell "not found" from "database down" without reading the
   message?
+
+#### PAA-23: Configuration is read in one place and checked at startup
+
+**Must.** Load settings and secrets once, validate them, and pass each part of the app
+the values it needs. Secrets stay out of the code.
+
+```python
+# Avoid: fails on the first payment, not at startup
+def charge(amount):
+    key = os.environ["PAYMENT_KEY"]
+
+# Prefer
+config = load_config(os.environ)    # stops here if a value is missing or invalid
+provider = PaymentAdapter(api_key=config.payment_key)
+```
+
+- **Why:** a bad setting stops the deployment instead of a customer's request, and one
+  file shows everything the app needs from its environment.
+- **Exception:** a framework with its own settings system. Use it as the one place
+  (PAA-20).
+- **Check:** can you list every setting by reading one file? Does a missing one stop
+  the app from starting?
 
 ### Restraint
 
@@ -557,6 +583,7 @@ can't show that a restructure was safe.
 - [ ] Time, user and other dependencies are passed in. (PAA-15)
 - [ ] Business rules hold without the API. (PAA-16)
 - [ ] Failures have a kind the caller can act on. (PAA-17)
+- [ ] New settings are loaded and checked at startup, with no secrets in the code. (PAA-23)
 
 **Restraint**
 - [ ] Every new abstraction solves a problem that exists today. (PAA-18)
