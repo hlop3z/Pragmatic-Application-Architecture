@@ -362,9 +362,13 @@ status code, an exit code or a retry.
 
 ```python
 # Operation
-raise OutOfStock(sku)
+def reserve(sku, quantity):
+    if stock_of(sku) < quantity:
+        raise OutOfStock(sku)
 
 # HTTP entry point
+try:
+    inventory.reserve(sku, quantity)
 except OutOfStock as error:
     return Response(409, f"{error.sku} is out of stock")
 ```
@@ -380,12 +384,13 @@ except OutOfStock as error:
 the values it needs. Secrets stay out of the code.
 
 ```python
-# Avoid: fails on the first payment, not at startup
+# Avoid: a missing key surfaces on the first customer's payment
 def charge(amount):
-    key = os.environ["PAYMENT_KEY"]
+    key = os.environ["PAYMENT_KEY"]    # KeyError during a checkout
+    ...
 
-# Prefer
-config = load_config(os.environ)    # stops here if a value is missing or invalid
+# Prefer: a missing key stops the deployment before it serves anyone
+config = load_config(os.environ)       # raises at startup if a value is missing or invalid
 provider = PaymentAdapter(api_key=config.payment_key)
 ```
 
@@ -588,6 +593,10 @@ can't show that a restructure was safe.
 **Restraint**
 - [ ] Every new abstraction solves a problem that exists today. (PAA-18)
 - [ ] Tests describe behavior and would survive a restructure. (PAA-22)
+
+Not on this list: PAA-02 (splitting modules), PAA-19 (composition), PAA-20 (framework use)
+and PAA-21 (deployables). They are judgment calls that a reviewer weighs in context
+rather than checks line by line. Raise them in the review when a change touches them.
 
 ## Sources
 
