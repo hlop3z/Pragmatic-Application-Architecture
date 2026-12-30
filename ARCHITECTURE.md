@@ -283,7 +283,7 @@ def place_order(customer_id, lines, *, db, provider):
         order = create_pending_order(customer_id, lines, db=db)
 
     # Outside the transaction: this call can be slow, and can't be rolled back.
-    payment = payments.charge(order.id, order.total, provider=provider)
+    payment = provider.charge(order.total, idempotency_key=order.id)
 
     with db.transaction():
         if payment.approved:
