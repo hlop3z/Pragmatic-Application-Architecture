@@ -1,0 +1,35 @@
+# Pragmatic Application Architecture
+
+One file of rules for structuring an application, in any language or framework.
+
+**[Read ARCHITECTURE.md](ARCHITECTURE.md)**
+
+| When you're… | Go to |
+| --- | --- |
+| deciding where code goes | [Cheat sheet](ARCHITECTURE.md#cheat-sheet) |
+| checking what a rule says, and when to break it | [Rulebook](ARCHITECTURE.md#rulebook) |
+| weighing a trade-off | [Reference](ARCHITECTURE.md#reference) |
+| reviewing a change | [Review checklist](ARCHITECTURE.md#review-checklist) |
+
+## Use it in your project
+
+1. Copy `ARCHITECTURE.md` into your repo, or link to it.
+2. Tell your team and your AI tools about it, for example in `CONTRIBUTING.md`,
+   `AGENTS.md` or `CLAUDE.md`:
+
+   ```markdown
+   Follow ARCHITECTURE.md. Cite rule IDs in reviews. If you break a **Must** rule,
+   say why in a comment or the pull request.
+   ```
+
+3. In an existing codebase, apply it to the code you're already changing. Don't start
+   with a rewrite.
+
+## Change a rule
+
+`ARCHITECTURE.md` is the only place rules live. Each one needs a level, a reason, an
+exception and a check, plus a line in the cheat sheet. Never renumber or reuse an ID.
+
+## License
+
+[MIT](LICENSE)
