@@ -11,6 +11,8 @@ framework.
 | deciding where code goes | [Cheat sheet](ARCHITECTURE.md#cheat-sheet) |
 | checking what a rule says, and when to break it | [Rulebook](ARCHITECTURE.md#rulebook) |
 | weighing a trade-off | [Reference](ARCHITECTURE.md#reference) |
+| dividing modules between teams | [Modules and teams](ARCHITECTURE.md#modules-and-teams) |
+| starting from an existing codebase | [Adopting this](ARCHITECTURE.md#adopting-this-in-an-existing-codebase) |
 | reviewing a change | [Review checklist](ARCHITECTURE.md#review-checklist) |
 | planning security tests | [Order of work](SECURITY-GUIDE.md#order-of-work) |
 | choosing a security tool | [Toolbox](SECURITY-GUIDE.md#toolbox) |
@@ -24,11 +26,14 @@ framework.
 
    ```markdown
    Follow ARCHITECTURE.md. Cite rule IDs in reviews. If you break a **Must** rule,
-   say why in a comment or the pull request.
+   say why in a comment or the pull request. When you report a violation, give the file
+   and line. Report the checks you ran and their real results. Don't restructure code
+   beyond the task without asking.
    ```
 
 3. In an existing codebase, apply it to the code you're already changing. Don't start
-   with a rewrite.
+   with a rewrite. [Adopting this](ARCHITECTURE.md#adopting-this-in-an-existing-codebase)
+   gives the steps.
 
 ## Change a rule
 

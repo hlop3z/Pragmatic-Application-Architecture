@@ -8,10 +8,14 @@ does, and add structure only when it pays for itself.
 
 - **Placing code?** Use the [cheat sheet](#cheat-sheet).
 - **Reviewing code?** Use the [review checklist](#review-checklist) and cite rules by ID.
+- **Working in an existing codebase?** Start with
+  [adopting this](#adopting-this-in-an-existing-codebase).
 - **Questioning a rule?** Read it in the [rulebook](#rulebook), then the [reference](#reference).
 
 **Must** means breaking the rule needs a written reason, in a comment or the pull
-request. **Should** means it's the default, and your judgment applies.
+request. If the exception will outlast the pull request, keep the reason in the repo, next
+to the code or in a decision record. **Should** means it's the default, and your judgment
+applies.
 
 Snippets are Python-like pseudocode for a small shop with three modules: `orders`,
 `inventory` and `payments`.
@@ -55,6 +59,7 @@ Snippets are Python-like pseudocode for a small shop with three modules: `orders
 | [PAA-03](#paa-03-use-another-module-only-through-its-public-interface) | Use another module only through its public interface | Must |
 | [PAA-04](#paa-04-dependencies-between-modules-have-no-cycles) | Dependencies between modules have no cycles | Must |
 | [PAA-05](#paa-05-shared-code-contains-no-business-rules) | Shared code contains no business rules | Must |
+| [PAA-24](#paa-24-every-module-has-a-named-owner) | Every module has a named owner | Should |
 | **Behavior** | | |
 | [PAA-06](#paa-06-business-behavior-doesnt-know-how-it-was-called) | Business behavior doesn't know how it was called | Must |
 | [PAA-07](#paa-07-every-operation-has-one-named-entry-in-the-code) | Every operation has one named entry in the code | Must |
@@ -150,6 +155,20 @@ or through a third module.
   on and nobody owns.
 - **Exception:** small value types the whole business agrees on, such as `Money`.
 - **Check:** would this code make sense in a completely different product?
+
+#### PAA-24: Every module has a named owner
+
+**Should.** One team or person answers for each module: what belongs in it, what its
+public interface promises, and who reviews changes. An owner can have several modules.
+Record owners in the repo, for example in a `CODEOWNERS` file.
+
+- **Why:** a boundary holds only while someone defends it. Without an owner, each change
+  takes the shortcut that suits its author.
+- **Exception:** a team small enough that everyone works on everything.
+- **Check:** who decides whether this module's public interface can change?
+
+Owning a module doesn't mean being the only one who edits it. Other teams can propose
+changes, and the owner reviews them.
 
 ### Behavior
 
@@ -499,6 +518,68 @@ is the cost of being wrong:
 | A new layer or abstraction | Medium: every caller uses it | Wait for a real problem |
 | A new service | High: network, data and deployment | Wait for evidence |
 
+### Modules and teams
+
+Code tends to take the shape of the teams that write it, so a boundary that cuts across
+how people work is hard to keep. Start from what the business does (PAA-01), then give
+each module to one team (PAA-24). When the two don't fit, look at what keeps happening:
+
+| What you see | Likely cause | Try |
+| --- | --- | --- |
+| Two teams keep changing the same module | it covers two capabilities | split it (PAA-02); if it's really one, pick one owner |
+| Most features need changes from several teams | one capability is spread over several modules, or teams are divided by technology | move the code together, or give one team the whole capability |
+| Everyone changes the shared code | business rules have moved into it | return each rule to the module that owns it (PAA-05) |
+| Only one person can change a module | knowledge isn't shared | have a second person review and make changes there |
+
+When teams are reorganized, reassign the modules before you redraw them. What the
+business does usually changes more slowly than who does it.
+
+Two teams don't need two services. Modules with separate owners can ship together until
+you have evidence that they can't (PAA-21).
+
+### Adopting this in an existing codebase
+
+Don't start with a rewrite, or by moving files into the right folders. Stop the code from
+getting worse, then improve what you're already changing.
+
+1. **Map what's there.** List the modules and what each one imports. Trust the imports
+   over the folder names.
+2. **Record the violations you have.** This list is the baseline. It's work still to do,
+   not a set of approved exceptions.
+3. **Block new ones.** Fail the build on a violation that isn't in the baseline. Start
+   with cycles (PAA-04) and imports that reach inside a module (PAA-03).
+4. **Shrink the list.** Fix violations in code you're already changing. Give separate
+   time only to code that is risky and changes often. Code that works and rarely changes
+   can wait.
+
+If a check often flags code that's fine, make it a warning until you've fixed the check.
+People learn to ignore a check that's often wrong.
+
+### Checks a tool can run
+
+| Rule | What a tool can catch | What it misses |
+| --- | --- | --- |
+| PAA-03 | imports of another module's internals | queries on another module's tables |
+| PAA-04 | import cycles | cycles through events, shared tables or network calls |
+| PAA-06 | HTTP or framework imports in business code | business rules inside an entry point |
+| PAA-14 | a provider's library imported outside its adapter | provider details that leak through your interface |
+| PAA-24 | files with no owner | an owner who has moved on |
+
+The other rules need a reviewer. These tools check imports and can skip violations you
+already have:
+
+| Language | Tool | Existing violations |
+| --- | --- | --- |
+| Python | [Import Linter](https://github.com/import-linter/import-linter) | list them under `ignored_imports` |
+| JavaScript, TypeScript | [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) | save them with `--baseline`, skip them with `--ignore-known` |
+| Java | [ArchUnit](https://github.com/TNG/ArchUnit) | wrap the rule in `FreezingArchRule` |
+| Go | the compiler, plus `depguard` in [golangci-lint](https://github.com/golangci/golangci-lint) | report only new issues with `new-from-merge-base` |
+
+Go already rejects import cycles between packages, and imports of another module's
+`internal` directory. The options were checked against each tool's documentation on
+2026-12-31. The tools weren't run for this guide, so add a violation on purpose and check
+that yours catches it.
+
 ### Methods or functions?
 
 People disagree about whether `course.has_finished()` or `course_has_finished(course)`
@@ -572,6 +653,7 @@ can't show that a restructure was safe.
 - [ ] The change sits in the module that owns the concept. (PAA-01, PAA-05)
 - [ ] It uses other modules only through their public interfaces. (PAA-03)
 - [ ] It adds no dependency cycle. (PAA-04)
+- [ ] A new module has an owner, and a changed public interface has its owner's agreement. (PAA-24)
 
 **Behavior**
 - [ ] The operation has a clear name and can run without HTTP. (PAA-06, PAA-07)
@@ -617,6 +699,9 @@ The rules are this guide's own judgment, informed by:
 - Dan Palmer, [Scaling Django to 500 apps](https://2021.djangocon.us/talks/scaling-django-to-500-apps/)
   (DjangoCon US 2021, [video](https://youtu.be/NsHo-kThlqI)): an inspiration for this
   guide. No specific advice here is taken from it.
+- Melvin Conway, [How Do Committees Invent?](https://www.melconway.com/Home/Committees_Paper.html)
+  (1968): systems copy the communication structure of the organizations that design
+  them. This is the basis for PAA-24 and "Modules and teams".
 
 Further reading:
 
