@@ -38,6 +38,7 @@ Snippets are Python-like pseudocode for a small shop with three modules: `orders
 | --- | --- |
 | parses a request, formats a response, picks a status code | an entry point |
 | runs on a schedule or takes a job from a queue | an entry point that calls an operation |
+| receives a webhook or event from another system | an entry point that calls an operation |
 | carries out something a user or system asked for | an operation |
 | coordinates several concepts or modules | an operation |
 | is a rule about one concept, using only that concept's data | that concept |
@@ -76,6 +77,7 @@ Snippets are Python-like pseudocode for a small shop with three modules: `orders
 | [PAA-16](#paa-16-each-boundary-validates-its-own-concern) | Each boundary validates its own concern | Must |
 | [PAA-17](#paa-17-errors-have-a-kind-and-entry-points-translate-them) | Errors have a kind, and entry points translate them | Must |
 | [PAA-23](#paa-23-configuration-is-read-in-one-place-and-checked-at-startup) | Configuration is read in one place and checked at startup | Must |
+| [PAA-25](#paa-25-a-published-contract-changes-without-breaking-its-callers) | A published contract changes without breaking its callers | Must |
 | **Restraint** | | |
 | [PAA-18](#paa-18-an-abstraction-solves-a-present-problem) | An abstraction solves a present problem | Must |
 | [PAA-19](#paa-19-reuse-through-composition-before-inheritance) | Reuse through composition before inheritance | Should |
@@ -116,6 +118,8 @@ services/             payments/
   nothing, unlike a layer or a service.
 - **Exception:** the two halves always change together, or you can't yet name them.
 - **Check:** can you describe the module in one sentence without "and"?
+
+If you can't tell where to divide, see [finding a module's boundary](#finding-a-modules-boundary).
 
 #### PAA-03: Use another module only through its public interface
 
@@ -239,10 +243,13 @@ def confirm_order(order_id):
 
 - **Why:** hidden steps surprise whoever changes the code, and run in tests, imports
   and data fixes where nobody wanted them.
-- **Exception:** technical effects such as cache clearing and audit logs. Published
+- **Exception:** technical effects such as cache clearing and diagnostic logs. Published
   events are fine when the publisher truly doesn't care who listens; the operation
   still publishes them explicitly.
 - **Check:** can you list the effects without searching for listeners?
+
+An audit trail that the business or the law requires is a business step, not a technical
+effect. Write it in the operation, in the same transaction as the change it records.
 
 ### Data
 
@@ -319,6 +326,11 @@ def place_order(customer_id, lines, *, db, provider):
 - **Check:** what is left behind if the process stops on each line? Above, the order
   stays pending, so something must settle old pending orders.
 
+**A timeout is not a decline.** If `charge` times out, the customer may have paid. Leave
+the order pending, and let a scheduled job settle it: ask the provider what happened, or
+retry with the same idempotency key while the provider still honors it. Limit the retries
+and wait longer between them. When they run out, alert a person instead of guessing.
+
 ### Edges
 
 #### PAA-14: External systems sit behind an interface you define
@@ -374,6 +386,18 @@ def is_overdue(order, now): return order.due < now
   checked at the entry point.
 - **Check:** does each business rule still hold when you skip the API?
 
+Permission is usually several questions, and passing one doesn't answer the others:
+
+| Question | Example |
+| --- | --- |
+| Does their role allow the action? | support staff can refund orders |
+| Is this record theirs? | customers can cancel only their own orders |
+| Is it in their tenant? | one company never sees another company's orders |
+
+Whether an order can still be cancelled is a business rule, not a permission. If you serve
+several tenants, also follow SEC-05 and SEC-06 in the
+[security guide](https://github.com/hlop3z/Pragmatic-Application-Architecture/blob/main/SECURITY-GUIDE.md).
+
 #### PAA-17: Errors have a kind, and entry points translate them
 
 **Must.** Operations fail with a business meaning. The entry point turns that into a
@@ -419,6 +443,31 @@ provider = PaymentAdapter(api_key=config.payment_key)
   (PAA-20).
 - **Check:** can you list every setting by reading one file? Does a missing one stop
   the app from starting?
+
+#### PAA-25: A published contract changes without breaking its callers
+
+**Must.** A contract is anything used by code you don't deploy at the same moment: a
+public API, an event, a queued job. Add optional fields to it. Don't remove a field,
+rename it or change its meaning while something still uses it.
+
+```python
+# Avoid: jobs queued before the deploy still send order_id, and now fail
+def send_confirmation(order_ref): ...
+
+# Prefer: accept both until the old jobs are gone
+def send_confirmation(order_ref=None, order_id=None): ...
+```
+
+- **Why:** you can't update every caller, or every message already in a queue, at the
+  moment you deploy.
+- **Exception:** a function called only inside one deployable. Change it and its callers
+  together. A security fix may also have to break callers.
+- **Check:** does a request or job from the previous release still work?
+
+To replace part of a contract, add the new form beside the old one, move the callers, and
+remove the old form once nothing uses it. Deploy code that reads a new field before code
+that sends it. If a breaking change can't be avoided, publish a new version and give
+callers a date for the old one to end.
 
 ### Restraint
 
@@ -518,6 +567,21 @@ is the cost of being wrong:
 | A new layer or abstraction | Medium: every caller uses it | Wait for a real problem |
 | A new service | High: network, data and deployment | Wait for evidence |
 
+### Finding a module's boundary
+
+Start with what the business does, then look for these signs:
+
+| What you see | What it suggests |
+| --- | --- |
+| The same word means different things: a "product" has a price to sales and a shelf to the warehouse | two modules, each with its own version of the concept |
+| Two things start, change and end at different times: an order ships while its payment is refunded | two modules |
+| Different people in the business decide the rules | two modules |
+| Data must be correct together at every moment, such as an order and its lines | one module, changed in one transaction |
+| Most changes to one part need a change to the other | one module |
+
+Each piece of data belongs to one module, and only that module writes it (PAA-03). If the
+signs disagree, keep one module until you can name both halves.
+
 ### Modules and teams
 
 Code tends to take the shape of the teams that write it, so a boundary that cuts across
@@ -564,6 +628,7 @@ People learn to ignore a check that's often wrong.
 | PAA-06 | HTTP or framework imports in business code | business rules inside an entry point |
 | PAA-14 | a provider's library imported outside its adapter | provider details that leak through your interface |
 | PAA-24 | files with no owner | an owner who has moved on |
+| PAA-25 | fields removed or changed in an API or event schema | a field that keeps its name but changes its meaning |
 
 The other rules need a reviewer. These tools check imports and can skip violations you
 already have:
@@ -615,16 +680,23 @@ modules when callers start depending on storage details.
 
 ### Background work
 
-A job is another entry point. It loads what it needs and calls an operation. Three
+A job is another entry point. It loads what it needs and calls an operation. Four
 habits prevent most problems:
 
 - **Queue work after the transaction commits,** or the job may run before its data
   exists.
 - **Pass IDs, not whole records,** so the job reads current data.
 - **Make jobs safe to run twice,** because sooner or later one will.
+- **Pass the request ID along,** so the logs of a request and its jobs can be read together.
+  Entry points set it in the logging context, and operations don't need to know about it.
 
 A process can still stop between the commit and the queue call. When losing the job is
-unacceptable, save it in the same transaction and send it from there.
+unacceptable, save it in the same transaction and send it from there. This
+is called a transactional outbox.
+
+Webhooks and events from other systems can also arrive twice. Save the event's ID under a
+unique constraint, in the same transaction as the change it causes. If the ID is already
+there, report success and do nothing.
 
 ### Organizing tests
 
@@ -664,13 +736,16 @@ can't show that a restructure was safe.
 - [ ] Queries change nothing, and don't slow down as results grow. (PAA-10, PAA-11)
 - [ ] The database protects anything critical. (PAA-12)
 - [ ] The transaction covers what belongs together, with no external calls inside. (PAA-13)
+- [ ] An external call that times out is settled later, not treated as a failure. (PAA-13)
 
 **Edges**
 - [ ] Provider details stay in the adapter. (PAA-14)
 - [ ] Time, user and other dependencies are passed in. (PAA-15)
 - [ ] Business rules hold without the API. (PAA-16)
+- [ ] Permission covers the role, the record and the tenant, where they apply. (PAA-16)
 - [ ] Failures have a kind the caller can act on. (PAA-17)
 - [ ] New settings are loaded and checked at startup, with no secrets in the code. (PAA-23)
+- [ ] Callers and queued jobs from the previous release still work. (PAA-25)
 
 **Restraint**
 - [ ] Every new abstraction solves a problem that exists today. (PAA-18)

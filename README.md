@@ -11,6 +11,7 @@ framework.
 | deciding where code goes | [Cheat sheet](ARCHITECTURE.md#cheat-sheet) |
 | checking what a rule says, and when to break it | [Rulebook](ARCHITECTURE.md#rulebook) |
 | weighing a trade-off | [Reference](ARCHITECTURE.md#reference) |
+| deciding where one module ends | [Finding a module's boundary](ARCHITECTURE.md#finding-a-modules-boundary) |
 | dividing modules between teams | [Modules and teams](ARCHITECTURE.md#modules-and-teams) |
 | starting from an existing codebase | [Adopting this](ARCHITECTURE.md#adopting-this-in-an-existing-codebase) |
 | reviewing a change | [Review checklist](ARCHITECTURE.md#review-checklist) |
