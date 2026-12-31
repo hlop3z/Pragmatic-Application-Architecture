@@ -689,6 +689,8 @@ habits prevent most problems:
 - **Make jobs safe to run twice,** because sooner or later one will.
 - **Pass the request ID along,** so the logs of a request and its jobs can be read together.
   Entry points set it in the logging context, and operations don't need to know about it.
+  The [observability guide](https://github.com/hlop3z/Pragmatic-Application-Architecture/blob/main/OBSERVABILITY-GUIDE.md)
+  covers logs, metrics and alerts.
 
 A process can still stop between the commit and the queue call. When losing the job is
 unacceptable, save it in the same transaction and send it from there. This

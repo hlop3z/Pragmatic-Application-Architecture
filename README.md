@@ -1,10 +1,11 @@
 # Pragmatic Application Architecture
 
-Rules for structuring an application and testing its security, in any language or
-framework.
+Rules for structuring an application, testing its security and seeing how it runs, in any
+language or framework.
 
 - **[ARCHITECTURE.md](ARCHITECTURE.md):** where code goes, and why
 - **[SECURITY-GUIDE.md](SECURITY-GUIDE.md):** security-testing practices and tools
+- **[OBSERVABILITY-GUIDE.md](OBSERVABILITY-GUIDE.md):** metrics, logs, traces, health checks and alerts
 
 | When you're… | Go to |
 | --- | --- |
@@ -17,11 +18,13 @@ framework.
 | reviewing a change | [Review checklist](ARCHITECTURE.md#review-checklist) |
 | planning security tests | [Order of work](SECURITY-GUIDE.md#order-of-work) |
 | choosing a security tool | [Toolbox](SECURITY-GUIDE.md#toolbox) |
+| deciding what to measure or log | [Which signal?](OBSERVABILITY-GUIDE.md#which-signal) |
+| adding monitoring to an app | [Order of work](OBSERVABILITY-GUIDE.md#order-of-work) |
 
 ## Use it in your project
 
-1. Copy `ARCHITECTURE.md` into your repo, or link to it. Add `SECURITY-GUIDE.md` if you
-   want the security practices too.
+1. Copy `ARCHITECTURE.md` into your repo, or link to it. Add `SECURITY-GUIDE.md` and
+   `OBSERVABILITY-GUIDE.md` if you want those practices too.
 2. Tell your team and your AI tools about it, for example in `CONTRIBUTING.md`,
    `AGENTS.md` or `CLAUDE.md`:
 
@@ -38,9 +41,10 @@ framework.
 
 ## Change a rule
 
-Architecture rules (`PAA`) live only in `ARCHITECTURE.md`, and security rules (`SEC`) only
-in `SECURITY-GUIDE.md`. Each one needs a level, a reason, an
-exception and a check, plus a line in the cheat sheet. Never renumber or reuse an ID.
+Architecture rules (`PAA`) live only in `ARCHITECTURE.md`, security rules (`SEC`) only in
+`SECURITY-GUIDE.md`, and observability rules (`OBS`) only in `OBSERVABILITY-GUIDE.md`.
+Each one needs a level, a reason, an exception and a check, plus a line in the cheat
+sheet. Never renumber or reuse an ID.
 
 ## License
 
